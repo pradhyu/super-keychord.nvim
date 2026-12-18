@@ -3,6 +3,7 @@ local config = require("super_keychord.config")
 local M = {}
 
 ---@class KeychordEntry
+---@field lhs string Alias of raw_lhs for backwards compatibility
 ---@field raw_lhs string Original lhs from nvim_get_keymap
 ---@field display_lhs string Human-readable representation (e.g. "<leader>fe")
 ---@field clean_lhs string Search-friendly string (spaces, special keys normalized)
@@ -15,7 +16,11 @@ local M = {}
 ---@field nowait boolean
 ---@field expr boolean
 ---@field is_plug boolean Whether lhs starts with <Plug>
+---@field is_custom boolean
 ---@field callback function|nil
+---@field frecency_score? number
+---@field usage_count? integer
+---@field is_frequent? boolean
 
 ---Get the configured leader key string in Neovim
 ---@return string
@@ -63,9 +68,9 @@ end
 
 ---Check if a keymap should be included based on filters
 ---@param raw_lhs string
----@param desc string
+---@param _desc string
 ---@return boolean
-local function should_include(raw_lhs, desc)
+local function should_include(raw_lhs, _desc)
   if not config.options.include_plug_maps then
     if raw_lhs:match("^<[pP]lug>") or raw_lhs:match("^<[sS][nN][rR]>") then
       return false
@@ -105,6 +110,7 @@ function M.get_keychords(mode, buf)
           local rhs_str = map.rhs or (map.callback and "[Lua Callback]" or "")
 
           table.insert(entries, {
+            lhs = raw_lhs,
             raw_lhs = raw_lhs,
             display_lhs = display_lhs,
             clean_lhs = clean_lhs,
@@ -117,6 +123,7 @@ function M.get_keychords(mode, buf)
             nowait = map.nowait == 1,
             expr = map.expr == 1,
             is_plug = raw_lhs:match("^<[pP]lug>") ~= nil,
+            is_custom = false,
             callback = map.callback,
           })
         end
@@ -137,6 +144,7 @@ function M.get_keychords(mode, buf)
             local rhs_str = map.rhs or (map.callback and "[Lua Callback]" or "")
 
             table.insert(entries, {
+              lhs = raw_lhs,
               raw_lhs = raw_lhs,
               display_lhs = display_lhs,
               clean_lhs = clean_lhs,
@@ -149,6 +157,7 @@ function M.get_keychords(mode, buf)
               nowait = map.nowait == 1,
               expr = map.expr == 1,
               is_plug = raw_lhs:match("^<[pP]lug>") ~= nil,
+              is_custom = false,
               callback = map.callback,
             })
           end
@@ -189,6 +198,59 @@ function M.get_keychords(mode, buf)
   end)
 
   return entries
+end
+
+---Alias for backwards compatibility with cmd_cockpit.core.keymaps
+M.get_keymaps = M.get_keychords
+
+---Search keymaps by query string (matching display_lhs, raw_lhs, clean_lhs, rhs, or desc)
+---@param query string
+---@param mode? string
+---@param buf? integer
+---@return KeychordEntry[]
+function M.search_keymaps(query, mode, buf)
+  local maps = M.get_keychords(mode, buf)
+  if not query or query == "" then
+    return maps
+  end
+
+  local q = query:lower()
+  local results = {}
+  for _, map in ipairs(maps) do
+    if map.display_lhs:lower():find(q, 1, true)
+      or map.raw_lhs:lower():find(q, 1, true)
+      or map.clean_lhs:find(q, 1, true)
+      or map.rhs:lower():find(q, 1, true)
+      or map.desc:lower():find(q, 1, true)
+    then
+      table.insert(results, map)
+    end
+  end
+
+  return results
+end
+
+---Find potential collisions (multiple mappings bound to identical LHS in the same mode)
+---@param mode? string
+---@return table<string, KeychordEntry[]>
+function M.find_collisions(mode)
+  local maps = M.get_keychords(mode or "all")
+  local lookup = {}
+  local collisions = {}
+
+  for _, map in ipairs(maps) do
+    local key = string.format("%s:%s", map.mode, map.display_lhs)
+    lookup[key] = lookup[key] or {}
+    table.insert(lookup[key], map)
+  end
+
+  for key, entries in pairs(lookup) do
+    if #entries > 1 then
+      collisions[key] = entries
+    end
+  end
+
+  return collisions
 end
 
 ---Execute a keychord entry in the editor

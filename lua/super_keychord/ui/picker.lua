@@ -274,4 +274,70 @@ function M.open(opts)
   end)
 end
 
+---Interactive picker for frequent Ex commands & shortcuts (from cmd-cockpit)
+function M.frequent_commands_picker()
+  local stats = require("super_keychord.core.stats")
+  local list = stats.get_top_commands(30)
+  if #list == 0 then
+    vim.notify("[SuperKeychord] No command history tracked yet", vim.log.levels.WARN)
+    return
+  end
+
+  local items = {}
+  for idx, rec in ipairs(list) do
+    local pin = rec.pinned and "📌 " or ""
+    table.insert(items, {
+      cmd = rec.cmd,
+      kind = rec.kind,
+      keys = rec.keys,
+      label = string.format("%2d. %s%-35s (%d uses)", idx, pin, rec.cmd, rec.count),
+    })
+  end
+
+  vim.ui.select(items, {
+    prompt = "Frequent Commands (Select to Execute):",
+    format_item = function(item)
+      return item.label
+    end,
+  }, function(choice)
+    if not choice then return end
+    if choice.kind == "keymap" and choice.keys then
+      local leader_char = vim.g.mapleader or " "
+      local expanded = choice.keys:gsub("<[lL]eader>", leader_char)
+      local termcodes = vim.api.nvim_replace_termcodes(expanded, true, true, true)
+      vim.api.nvim_feedkeys(termcodes, "m", false)
+    else
+      local cmd_str = choice.cmd:gsub("^:", "")
+      vim.notify("[SuperKeychord] ⚡ Executing: :" .. cmd_str, vim.log.levels.INFO)
+      pcall(vim.cmd, cmd_str)
+    end
+  end)
+end
+
+---Interactive picker to select a keymap for remapping (from cmd-cockpit)
+---@param mode? string
+function M.keymap_picker(mode)
+  local list = keychords.get_keychords(mode)
+
+  local items = {}
+  for _, m in ipairs(list) do
+    local desc = m.desc ~= "" and (" - " .. m.desc) or ""
+    table.insert(items, {
+      map = m,
+      label = string.format("[%s] %-18s ➔ %-30s%s", m.mode, m.display_lhs, m.rhs, desc),
+    })
+  end
+
+  vim.ui.select(items, {
+    prompt = "Neovim Keybindings (Select to Remap):",
+    format_item = function(item)
+      return item.label
+    end,
+  }, function(choice)
+    if not choice then return end
+    local remap_modal = require("super_keychord.ui.remap_modal")
+    remap_modal.open(choice.map)
+  end)
+end
+
 return M
