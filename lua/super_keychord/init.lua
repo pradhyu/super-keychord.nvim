@@ -5,6 +5,7 @@ local stats = require("super_keychord.core.stats")
 local overrides = require("super_keychord.core.overrides")
 local picker = require("super_keychord.ui.picker")
 local hud = require("super_keychord.ui.hud")
+local cheatsheet = require("super_keychord.ui.cheatsheet")
 local remap_modal = require("super_keychord.ui.remap_modal")
 local statusline = require("super_keychord.ui.statusline")
 
@@ -64,6 +65,8 @@ M.execute = keychords.execute_keychord
 -- =============================================================================
 
 M.open_cockpit = function() hud.open(1) end
+M.help = cheatsheet.toggle
+M.open_help = cheatsheet.open
 M.open_frequent = function() hud.open(1) end
 M.open_keymaps = function(mode) hud.open(2, mode) end
 M.open_overrides = function() hud.open(3) end

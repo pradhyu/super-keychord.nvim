@@ -28,15 +28,23 @@ vim.api.nvim_create_user_command("SuperKeychord", function(opts)
     sk.open_terminal()
   elseif arg == "buf" or arg == "buffer" then
     sk.open_buffer()
+  elseif arg == "help" or arg == "?" then
+    sk.help()
   else
     sk.open({ mode = arg or "all" })
   end
 end, {
   nargs = "?",
   complete = function()
-    return { "all", "normal", "visual", "insert", "terminal", "buffer" }
+    return { "all", "normal", "visual", "insert", "terminal", "buffer", "help" }
   end,
-  desc = "Search keychords by description or partial chord: :SuperKeychord [mode|buffer]",
+  desc = "Search keychords by description or partial chord: :SuperKeychord [mode|buffer|help]",
+})
+
+vim.api.nvim_create_user_command("SuperKeychordHelp", function()
+  sk.help()
+end, {
+  desc = "Open colorful SuperKeychord interactive cheatsheet",
 })
 
 vim.api.nvim_create_user_command("SuperKeychordNormal", function()
@@ -124,7 +132,8 @@ if config.options.default_keymaps then
   local map = vim.keymap.set
 
   -- Keychord Search & Discovery
-  map("n", "<leader>k?", function() sk.open() end, { desc = "SuperKeychord: Search All Keychords" })
+  map("n", "<leader>k?", function() sk.help() end, { desc = "SuperKeychord: Interactive Help Cheatsheet" })
+  map("n", "<leader>kh", function() sk.help() end, { desc = "SuperKeychord: Interactive Help Cheatsheet" })
   map("n", "<leader>kn", function() sk.open_normal() end, { desc = "SuperKeychord: Normal Mode Keychords" })
   map("n", "<leader>kv", function() sk.open_visual() end, { desc = "SuperKeychord: Visual Mode Keychords" })
   map("n", "<leader>kb", function() sk.open_buffer() end, { desc = "SuperKeychord: Buffer Local Keychords" })

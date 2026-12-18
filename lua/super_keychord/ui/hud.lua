@@ -310,6 +310,9 @@ function M.open(initial_tab, initial_mode)
     end
   end, k_opts)
 
+  vim.keymap.set("n", "?", function()
+    require("super_keychord.ui.cheatsheet").open()
+  end, k_opts)
   vim.keymap.set("n", "q", close, k_opts)
   vim.keymap.set("n", "<Esc>", close, k_opts)
 end
